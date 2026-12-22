@@ -11,3 +11,4 @@ opencv-python
 ghostscript
 pytesseract
 pdf2image
+psutil

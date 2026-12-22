@@ -73,3 +73,12 @@ def test_all_failures_is_an_error(client):
 
 def test_unknown_job_is_404(client):
     assert client.get("/jobs/nope").status_code == 404
+
+
+def test_metrics_endpoint(client):
+    m = client.get("/metrics").get_json()
+    for key in ("cpu", "cpu_cores", "mem_percent", "mem_used", "mem_total", "gpu",
+                "jobs_running", "jobs_queued", "model_loaded", "model_name"):
+        assert key in m
+    assert 0 <= m["mem_percent"] <= 100
+    assert m["gpu"] is None or {"util", "mem_used", "mem_total", "temp", "name"} <= set(m["gpu"])

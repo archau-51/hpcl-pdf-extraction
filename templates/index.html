@@ -153,6 +153,15 @@
     .log .bad { color: var(--accent); }
     .result { margin-top: 14px; font-size: .95rem; }
     .result a { color: var(--accent); font-weight: 600; }
+    /* System metrics */
+    .sys { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 18px 28px; padding: 0 0 22px; margin: -8px 0 26px; border-bottom: 1px solid var(--soft); }
+    .m-label { display: flex; justify-content: space-between; align-items: baseline; font: .72rem ui-monospace, Consolas, monospace; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .m-val { font: 600 .95rem ui-monospace, Consolas, monospace; color: var(--ink); margin: 3px 0 5px; white-space: nowrap; }
+    .m-val small { color: var(--muted); font-weight: 400; font-size: .75rem; }
+    .m-bar { height: 4px; background: var(--soft); }
+    .m-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .5s; }
+    .m-bar i.ok { background: #3fa36b; } .m-bar i.warn { background: #d9a21c; }
+    .sys[data-stale="1"] { opacity: .45; }
   </style>
 </head>
 <body>
@@ -172,6 +181,15 @@
       <span class="pill">out.zip</span>
     </div>
   </header>
+
+  <section class="sys" id="sys" aria-label="Server status" data-stale="1">
+    <div><div class="m-label">CPU</div><div class="m-val" id="m-cpu">–</div><div class="m-bar"><i id="b-cpu"></i></div></div>
+    <div><div class="m-label">Memory</div><div class="m-val" id="m-mem">–</div><div class="m-bar"><i id="b-mem"></i></div></div>
+    <div id="gpu-wrap"><div class="m-label">GPU</div><div class="m-val" id="m-gpu">–</div><div class="m-bar"><i id="b-gpu"></i></div></div>
+    <div id="vram-wrap"><div class="m-label">GPU memory</div><div class="m-val" id="m-vram">–</div><div class="m-bar"><i id="b-vram"></i></div></div>
+    <div><div class="m-label">Queue</div><div class="m-val" id="m-jobs">–</div><div class="m-bar"><i id="b-jobs"></i></div></div>
+    <div><div class="m-label">AI model</div><div class="m-val" id="m-model">–</div><div class="m-bar"><i id="b-model"></i></div></div>
+  </section>
 
   <div id="alerts"></div>
 
@@ -387,6 +405,32 @@
       .then(function (j) { poll(j.id, 0); })
       .catch(function (err) { finish(); panel.hidden = true; showError(err.message); });
   });
+
+  // Server metrics (shared server: shows how busy it is before you submit)
+  function setBar(id, pct) {
+    var b = $(id); b.style.width = Math.min(100, Math.max(0, pct)) + '%';
+    b.className = pct >= 90 ? '' : pct >= 70 ? 'warn' : 'ok';
+  }
+  function updateMetrics() {
+    fetch('/metrics').then(function (r) { return r.json(); }).then(function (m) {
+      $('sys').dataset.stale = '0';
+      $('m-cpu').innerHTML = Math.round(m.cpu) + '% <small>' + m.cpu_cores + ' threads</small>'; setBar('b-cpu', m.cpu);
+      $('m-mem').innerHTML = m.mem_used.toFixed(1) + ' / ' + m.mem_total.toFixed(0) + ' GB'; setBar('b-mem', m.mem_percent);
+      var g = m.gpu;
+      $('gpu-wrap').style.display = $('vram-wrap').style.display = g ? '' : 'none';
+      if (g) {
+        $('m-gpu').innerHTML = Math.round(g.util) + '% <small>' + g.temp + '°C</small>'; setBar('b-gpu', g.util);
+        $('gpu-wrap').title = g.name;
+        $('m-vram').innerHTML = g.mem_used.toFixed(1) + ' / ' + g.mem_total.toFixed(0) + ' GB'; setBar('b-vram', g.mem_used / g.mem_total * 100);
+      }
+      var busy = m.jobs_running + m.jobs_queued;
+      $('m-jobs').innerHTML = m.jobs_running + ' running <small>' + m.jobs_queued + ' waiting</small>';
+      setBar('b-jobs', busy ? 100 : 0); $('b-jobs').className = m.jobs_queued ? 'warn' : busy ? 'ok' : '';
+      $('m-model').textContent = m.model_loaded ? 'Loaded' : 'Not loaded';
+      $('m-model').title = m.model_name; setBar('b-model', m.model_loaded ? 100 : 0);
+    }).catch(function () { $('sys').dataset.stale = '1'; });
+  }
+  updateMetrics(); setInterval(updateMetrics, 3000);
 })();
 </script>
 </body>

@@ -3,6 +3,7 @@ import glob
 import io
 import os
 import shutil
+import subprocess
 import tempfile
 import threading
 import time
@@ -11,6 +12,7 @@ import zipfile
 
 import camelot
 import pandas as pd
+import psutil
 from flask import Flask, jsonify, render_template, request, send_file
 from pypdf import PdfReader
 from werkzeug.utils import secure_filename
@@ -376,6 +378,53 @@ def job_download(job_id):
     if job is None or job.status != "done":
         return jsonify(error="Result not available."), 404
     return send_file(io.BytesIO(job.zip_bytes), as_attachment=True, download_name="out.zip", mimetype="application/zip")
+
+
+# ------------------------------------------------------------------- metrics
+
+psutil.cpu_percent(interval=None)  # prime the counter so later calls are meaningful
+_gpu_cache = {"t": 0.0, "value": None}
+
+
+def _gpu_stats():
+    """GPU stats via nvidia-smi (no extra Python deps), cached for 2s so many
+    open browser tabs don't each spawn a subprocess. None if no NVIDIA GPU."""
+    now = time.time()
+    if now - _gpu_cache["t"] < 2:
+        return _gpu_cache["value"]
+    value = None
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
+             "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=3, check=True,
+        ).stdout.strip().splitlines()[0]
+        name, util, used, total, temp = [x.strip() for x in out.split(",")]
+        value = {"name": name, "util": float(util), "mem_used": float(used) / 1024,
+                 "mem_total": float(total) / 1024, "temp": float(temp)}
+    except Exception:
+        value = None
+    _gpu_cache.update(t=now, value=value)
+    return value
+
+
+@app.route("/metrics")
+def metrics():
+    mem = psutil.virtual_memory()
+    with _jobs_lock:
+        statuses = [j.status for j in _jobs.values()]
+    return jsonify(
+        cpu=psutil.cpu_percent(interval=None),
+        cpu_cores=psutil.cpu_count(logical=True),
+        mem_percent=mem.percent,
+        mem_used=mem.used / 1024 ** 3,
+        mem_total=mem.total / 1024 ** 3,
+        gpu=_gpu_stats(),
+        jobs_running=statuses.count("running"),
+        jobs_queued=statuses.count("queued"),
+        model_loaded=advanced_sc.model_loaded(),
+        model_name=advanced_sc._model_name(),
+    )
 
 
 if __name__ == "__main__":
