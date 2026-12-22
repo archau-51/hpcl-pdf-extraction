@@ -10,7 +10,7 @@
 
 2. Install ghostscript from https://ghostscript.com/ and make sure it is on PATH
 
-3. Install python dependencies
+3. Install python dependencies (developed and tested on Python 3.12)
 
    ```shell
    pip install -r requirements.txt
@@ -38,6 +38,8 @@
 
 2. Go to http://127.0.0.1:5000 to access the webUI
 
+   `main.py` serves on localhost only and has no authentication. To share it with a team from a central server, change the `host` in the `app.run(...)` call at the bottom of `main.py` (or run it under a proper WSGI server) and put it behind your own access control, since anyone who can reach it can upload PDFs and use the GPU.
+
 ## How it works
 
 1. Choose one or more PDFs, enter comma-separated keywords, and optionally tick "Advanced search". The page shows whether OCR is available on the server.
@@ -52,7 +54,7 @@ The top of the page shows live server stats (CPU, memory, GPU utilisation/temper
 
 ## Testing
 
-Unit tests cover `simple_sc.extract_info`, `advanced_sc.adv_extract` (with the LLM call mocked out, so no model download or network needed) the job/batch endpoints in `main.py`, and the OCR table reconstruction.
+Unit tests cover `simple_sc.extract_info`, `advanced_sc.adv_extract` (with the LLM call mocked out, so no model download or network needed), the job, results, add-keywords and expiry endpoints in `main.py`, and the OCR table reconstruction.
 
 ```shell
 pip install -r requirements-dev.txt
