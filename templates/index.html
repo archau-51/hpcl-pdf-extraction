@@ -162,6 +162,53 @@
     .m-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .5s; }
     .m-bar i.ok { background: #3fa36b; } .m-bar i.warn { background: #d9a21c; }
     .sys[data-stale="1"] { opacity: .45; }
+    /* Results explorer */
+    .results { border-top: 1px solid var(--rule); padding: 18px 0 0; margin-top: 34px; }
+    .results[hidden] { display: none; }
+    .expiry { font: .8rem ui-monospace, Consolas, monospace; color: var(--muted); }
+    .expiry b { color: var(--ink); }
+    .expiry.low, .expiry.low b { color: var(--accent); }
+    .r-tools { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; margin: 12px 0 20px; }
+    .btn {
+      font: 600 .8rem ui-monospace, Consolas, monospace; letter-spacing: .04em; text-transform: uppercase; cursor: pointer;
+      background: none; color: var(--ink); border: 1px solid var(--rule); padding: 8px 14px; text-decoration: none; display: inline-block;
+    }
+    .btn:hover { background: var(--ink); color: var(--bg); }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .btn.primary:hover { filter: brightness(1.08); background: var(--accent); color: var(--accent-ink); }
+    .btn:disabled { opacity: .5; cursor: progress; }
+    .more { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; flex: 1; min-width: 320px; }
+    .more input[type=text] { flex: 1; min-width: 180px; padding: 8px 2px; border: none; border-bottom: 1px solid var(--rule); background: transparent; color: var(--ink); font: inherit; outline: none; }
+    .more input[type=text]:focus { border-bottom-color: var(--accent); }
+    .more label { font-size: .88rem; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+    .more-msg { font-size: .85rem; color: var(--muted); flex-basis: 100%; min-height: 1.2em; }
+    .r-grid { display: grid; grid-template-columns: 280px 1fr; gap: 0 36px; align-items: start; }
+    @media (max-width: 860px) { .r-grid { grid-template-columns: 1fr; } }
+    .r-files, .r-list { list-style: none; margin: 0; padding: 0; }
+    .r-files li, .r-list li { border-top: 1px solid var(--soft); }
+    .r-files li:last-child, .r-list li:last-child { border-bottom: 1px solid var(--soft); }
+    .r-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: none; color: var(--ink); font: inherit; padding: 9px 8px; cursor: pointer; }
+    .r-item:hover { background: var(--soft); }
+    .r-item.sel { background: var(--soft); box-shadow: inset 3px 0 0 var(--accent); }
+    .r-item .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .r-item .meta { color: var(--muted); font: .75rem ui-monospace, Consolas, monospace; white-space: nowrap; }
+    .r-item.failed { cursor: default; color: var(--muted); }
+    .r-item.failed:hover { background: none; }
+    .r-row { display: flex; align-items: center; }
+    .r-row .r-item { flex: 1; }
+    .r-row a { font: .72rem ui-monospace, Consolas, monospace; color: var(--accent); padding: 0 10px; text-decoration: none; text-transform: uppercase; }
+    .r-row a:hover { text-decoration: underline; }
+    .unc { font: 700 .62rem ui-monospace, Consolas, monospace; letter-spacing: .08em; color: var(--accent-ink); background: var(--accent); padding: 1px 6px; white-space: nowrap; cursor: help; }
+    .r-note { font-size: .88rem; color: var(--muted); margin: 0 0 12px; border-left: 2px solid var(--accent); padding-left: 12px; }
+    .r-note:empty { display: none; }
+    .pv-head { margin: 18px 0 8px; font: .8rem ui-monospace, Consolas, monospace; color: var(--muted); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .pv-head b { color: var(--ink); font-weight: 600; }
+    .r-scroll { max-height: 420px; overflow: auto; border: 1px solid var(--soft); }
+    table.pv { border-collapse: collapse; font: .78rem/1.4 ui-monospace, Consolas, monospace; min-width: 100%; }
+    table.pv th, table.pv td { padding: 4px 10px; border-bottom: 1px solid var(--soft); text-align: left; vertical-align: top; max-width: 420px; overflow-wrap: anywhere; }
+    table.pv th { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--rule); font-weight: 600; z-index: 1; }
+    table.pv.unc-table td { background-image: linear-gradient(var(--grid), var(--grid)); }
+    .expired { padding: 22px 0; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -247,12 +294,15 @@
     <section class="card output">
       <h3>What you get</h3>
       <div class="tree">
-        out.zip<br>
+        browse &amp; download from the page, or out.zip<br>
         &nbsp;├ &lt;pdf name&gt;/ <span class="dim">one folder per PDF</span><br>
-        &nbsp;│&nbsp;├ table-page-1-table-1.csv <span class="dim">one per table (ocr-… if scanned)</span><br>
+        &nbsp;│&nbsp;├ table-page-1-table-1.csv <span class="dim">one per table</span><br>
+        &nbsp;│&nbsp;├ ocr-uncertain-page-1-…csv <span class="dim">scanned pages, flagged</span><br>
         &nbsp;│&nbsp;└ keywords.csv <span class="dim">one row per matching sentence</span><br>
         &nbsp;└ all_keywords.csv <span class="dim">every PDF combined (2+ PDFs)</span>
       </div>
+      <p class="hint" style="margin:12px 0 0">Results are kept on the server for {{ ttl_seconds // 60 }} minutes after processing, then deleted.
+        Anything read by OCR is marked <span class="unc">UNCERTAIN</span>.</p>
     </section>
 
     <button class="submit" id="submit" type="submit">Extract tables &amp; keywords</button>
@@ -264,7 +314,31 @@
     <div class="bar busy" id="bar"><i id="bar-fill"></i></div>
     <div class="p-current" id="p-current"></div>
     <div class="log" id="log" role="log"></div>
-    <div class="result" id="result"></div>
+  </section>
+
+  <section class="results" id="results" hidden>
+    <div class="p-head"><h3>Results</h3><span class="expiry" id="expiry"></span></div>
+    <div id="r-body">
+      <div class="r-tools">
+        <a class="btn primary" id="dl-zip" href="#">Download all (.zip)</a>
+        <form class="more" id="more">
+          <input type="text" id="more-kw" placeholder="Search more keywords (comma separated) and add them to the CSVs" aria-label="More keywords">
+          <label><input type="checkbox" id="more-adv"> AI summary</label>
+          <button class="btn" id="more-btn" type="submit">Add keywords</button>
+          <div class="more-msg" id="more-msg" role="status"></div>
+        </form>
+      </div>
+      <div class="r-grid">
+        <ul class="r-files" id="r-files"></ul>
+        <div>
+          <div class="r-note" id="r-note"></div>
+          <ul class="r-list" id="r-list"></ul>
+          <div class="pv-head" id="pv-head"></div>
+          <div class="r-scroll"><table class="pv" id="pv"></table></div>
+        </div>
+      </div>
+    </div>
+    <div class="expired" id="r-expired" hidden>These results have expired and were deleted from the server. Run the extraction again to get them back.</div>
   </section>
 </div>
 
@@ -371,11 +445,7 @@
         setProgress(j.done, j.total);
         $('p-current').textContent = j.status === 'queued' ? 'Waiting for another batch to finish…' : (j.current ? 'Processing ' + j.current : '');
         if (j.status === 'done') {
-          finish(); $('p-title').textContent = 'Finished';
-          var msg = j.ok + ' PDF' + (j.ok === 1 ? '' : 's') + ' processed' + (j.failed ? ', ' + j.failed + ' failed (see errors.txt in the zip)' : '') + '. ';
-          var a = document.createElement('a'); a.href = '/jobs/' + id + '/download'; a.textContent = 'Download out.zip again';
-          $('result').textContent = msg; $('result').appendChild(a);
-          var d = document.createElement('a'); d.href = a.href; d.download = 'out.zip'; document.body.appendChild(d); d.click(); d.remove();
+          finish(); $('p-title').textContent = 'Finished'; showResults(id);
         } else if (j.status === 'error') {
           finish(); $('p-title').textContent = 'Failed'; showError(j.error || 'Processing failed.');
         } else {
@@ -384,6 +454,136 @@
       })
       .catch(function (err) { finish(); $('p-title').textContent = 'Failed'; showError(err.message); });
   }
+
+
+  // ---- Results explorer
+  var R = { id: null, data: null, folder: null, file: null, left: 0, tick: null };
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function unc(title) { var b = el('span', 'unc', 'UNCERTAIN'); b.title = title || (R.data && R.data.ocr_note) || ''; return b; }
+  function fmtTime(sec) { return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }
+  function resetResults() {
+    clearInterval(R.tick); R.tick = null; R.id = null; R.data = null;
+    $('results').hidden = true; $('r-body').hidden = false; $('r-expired').hidden = true;
+  }
+  function expireNow() {
+    clearInterval(R.tick); R.tick = null;
+    $('r-body').hidden = true; $('r-expired').hidden = false;
+    $('expiry').innerHTML = 'Deleted from the server';
+  }
+  function startCountdown(seconds) {
+    clearInterval(R.tick); R.left = seconds;
+    function paint() {
+      $('expiry').className = 'expiry' + (R.left <= 30 ? ' low' : '');
+      $('expiry').innerHTML = 'Files are deleted from the server in <b>' + fmtTime(R.left) + '</b>';
+    }
+    paint();
+    R.tick = setInterval(function () { R.left -= 1; if (R.left <= 0) expireNow(); else paint(); }, 1000);
+  }
+  function api(path, opts) {
+    return fetch('/jobs/' + R.id + path, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 404) { expireNow(); throw new Error(j.error || 'Expired'); }
+        if (!r.ok) throw new Error(j.error || 'Request failed');
+        return j;
+      });
+    });
+  }
+  function showResults(id) {
+    R.id = id;
+    fetch('/jobs/' + id + '/results').then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); return j; }); })
+      .then(function (d) {
+        R.data = d; $('results').hidden = false; $('r-body').hidden = false; $('r-expired').hidden = true;
+        $('dl-zip').href = '/jobs/' + id + '/download';
+        startCountdown(d.expires_in);
+        var first = d.files.filter(function (f) { return f.ok; })[0];
+        if (!R.folder || !d.files.some(function (f) { return f.folder === R.folder; })) R.folder = d.combined ? '__all__' : (first && first.folder);
+        renderFiles(); selectFile(R.folder, null);
+        $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      })
+      .catch(function (err) { showError(err.message); });
+  }
+  function csvUrl(path, dl) { return '/jobs/' + R.id + '/csv?path=' + encodeURIComponent(path) + (dl ? '&download=1' : ''); }
+  function renderFiles() {
+    var ul = $('r-files'); ul.innerHTML = '';
+    var d = R.data;
+    if (d.combined) {
+      var li = el('li'), b = el('button', 'r-item' + (R.folder === '__all__' ? ' sel' : ''));
+      b.type = 'button'; b.appendChild(el('span', 'nm', 'All PDFs combined')); b.appendChild(el('span', 'meta', 'keywords'));
+      b.onclick = function () { selectFile('__all__', null); }; li.appendChild(b); ul.appendChild(li);
+    }
+    d.files.forEach(function (f) {
+      var li = el('li'), b = el('button', 'r-item' + (f.ok ? '' : ' failed') + (f.folder && f.folder === R.folder ? ' sel' : ''));
+      b.type = 'button'; b.appendChild(el('span', 'nm', f.name)); b.title = f.ok ? f.name : f.name + ' — ' + f.error;
+      if (f.ok) {
+        if (f.uncertain) b.appendChild(unc());
+        b.appendChild(el('span', 'meta', f.tables.length + ' tbl'));
+        b.onclick = function () { selectFile(f.folder, null); };
+      } else { b.appendChild(el('span', 'meta', 'failed')); b.disabled = true; }
+      li.appendChild(b); ul.appendChild(li);
+    });
+  }
+  function fileEntry(label, meta, path, badge, onclick, isSel) {
+    var li = el('li'), row = el('div', 'r-row');
+    var b = el('button', 'r-item' + (isSel ? ' sel' : '')); b.type = 'button';
+    b.appendChild(el('span', 'nm', label)); if (badge) b.appendChild(badge); b.appendChild(el('span', 'meta', meta));
+    b.onclick = onclick; row.appendChild(b);
+    var a = el('a', null, 'Download'); a.href = csvUrl(path, true); row.appendChild(a);
+    li.appendChild(row); return li;
+  }
+  function selectFile(folder, path) {
+    R.folder = folder; renderFiles();
+    var d = R.data, list = $('r-list'); list.innerHTML = '';
+    if (folder === '__all__') {
+      R.file = 'all_keywords.csv'; $('r-note').textContent = 'Keyword matches from every PDF in one sheet.';
+      list.appendChild(fileEntry('all_keywords.csv', 'combined', 'all_keywords.csv', null, function () {}, true));
+      return preview('all_keywords.csv', false);
+    }
+    var f = d.files.filter(function (x) { return x.folder === folder; })[0];
+    if (!f) { $('pv').innerHTML = ''; $('pv-head').textContent = ''; return; }
+    var notes = [];
+    if (f.uncertain) notes.push(f.ocr_pages + ' of ' + f.pages + ' page(s) were read by OCR, so this PDF\'s results are uncertain. ' + d.ocr_note);
+    if (f.skipped_pages) notes.push(f.skipped_pages + ' page(s) had no text and OCR is unavailable, so they were skipped.');
+    $('r-note').textContent = notes.join(' ');
+    path = path || (folder + '/keywords.csv'); R.file = path;
+    list.appendChild(fileEntry('keywords.csv', 'matches', folder + '/keywords.csv', f.uncertain ? unc() : null,
+      function () { selectFile(folder, folder + '/keywords.csv'); }, path === folder + '/keywords.csv'));
+    f.tables.forEach(function (t) {
+      var p = folder + '/' + t.file;
+      list.appendChild(fileEntry('Page ' + t.page + ' · ' + (t.kind === 'ocr' ? 'OCR table' : 'table'), t.rows + '×' + t.cols, p,
+        t.kind === 'ocr' ? unc('Rebuilt from OCR. Cells may contain misreads; verify against the original PDF.') : null,
+        function () { selectFile(folder, p); }, path === p));
+    });
+    preview(path, f.tables.some(function (t) { return folder + '/' + t.file === path && t.kind === 'ocr'; }));
+  }
+  function preview(path, isOcr) {
+    var head = $('pv-head'), tbl = $('pv');
+    head.textContent = 'Loading…'; tbl.innerHTML = '';
+    api('/csv?path=' + encodeURIComponent(path)).then(function (j) {
+      if (R.file !== path) return;
+      head.innerHTML = ''; head.appendChild(el('b', null, path));
+      head.appendChild(document.createTextNode(j.total + ' row' + (j.total === 1 ? '' : 's') + (j.total > j.rows.length ? ' (showing first ' + j.rows.length + ')' : '')));
+      if (isOcr) head.appendChild(unc('Rebuilt from OCR. Cells may contain misreads; verify against the original PDF.'));
+      tbl.className = 'pv' + (isOcr ? ' unc-table' : '');
+      if (j.header) { var tr = el('tr'); j.header.forEach(function (h) { tr.appendChild(el('th', null, h)); }); var th = el('thead'); th.appendChild(tr); tbl.appendChild(th); }
+      var tb = el('tbody');
+      j.rows.forEach(function (r) { var tr = el('tr'); r.forEach(function (c) { tr.appendChild(el('td', null, c)); }); tb.appendChild(tr); });
+      tbl.appendChild(tb);
+    }).catch(function (err) { head.textContent = err.message; });
+  }
+  $('more').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = $('more-kw').value.trim(), msg = $('more-msg');
+    if (!v) { msg.textContent = 'Type at least one keyword.'; return; }
+    var fd = new FormData(); fd.append('keywords_l', v); if ($('more-adv').checked) fd.append('keywords_a', 'on');
+    $('more-btn').disabled = true; msg.textContent = $('more-adv').checked ? 'Searching… the AI summary can take a while.' : 'Searching…';
+    api('/keywords', { method: 'POST', body: fd }).then(function (j) {
+      msg.textContent = (j.added.length ? 'Added: ' + j.added.join(', ') + '. ' : '') + (j.skipped.length ? 'Already searched: ' + j.skipped.join(', ') + '.' : '');
+      $('more-kw').value = '';
+      if (j.added.length) { var keep = R.file; return fetch('/jobs/' + R.id + '/results').then(function (r) { return r.json(); }).then(function (d) {
+        R.data = d; renderFiles(); selectFile(R.folder, keep === (R.folder + '/keywords.csv') || keep === 'all_keywords.csv' ? keep : null); }); }
+    }).catch(function (err) { msg.textContent = err.message; })
+      .then(function () { $('more-btn').disabled = false; });
+  });
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -396,7 +596,7 @@
     if ($('o-adv').checked) fd.append('keywords_a', 'on');
 
     btn.disabled = true;
-    panel.hidden = false; logEl.innerHTML = ''; $('result').textContent = '';
+    panel.hidden = false; logEl.innerHTML = ''; resetResults();
     $('p-title').textContent = 'Working…'; $('bar').classList.add('busy'); setProgress(0, 1);
     $('p-current').textContent = 'Uploading…';
     panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
