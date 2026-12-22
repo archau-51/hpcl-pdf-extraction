@@ -164,3 +164,14 @@ def test_metrics_endpoint(client):
         assert key in m
     assert 0 <= m["mem_percent"] <= 100
     assert m["gpu"] is None or {"util", "mem_used", "mem_total", "temp", "name"} <= set(m["gpu"])
+
+
+def test_page_script_has_no_duplicate_function_names(client):
+    # Two same-named functions in one script silently override each other
+    # (this once broke the PDF picker), so catch that here.
+    import re
+    from collections import Counter
+    html = client.get("/").get_data(as_text=True)
+    script = re.search(r"<script>(.*)</script>", html, re.S).group(1)
+    dupes = [n for n, c in Counter(re.findall(r"\bfunction (\w+)\(", script)).items() if c > 1]
+    assert dupes == []

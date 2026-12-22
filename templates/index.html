@@ -365,14 +365,14 @@
   function size(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
 
   // File picking + drag and drop (multiple)
-  function renderFiles() {
+  function renderPicked() {
     filesEl.innerHTML = '';
     files.forEach(function (f, i) {
       var li = document.createElement('li');
       var n = document.createElement('span'); n.className = 'fname'; n.textContent = f.name; n.title = f.name;
       var z = document.createElement('span'); z.className = 'fsize'; z.textContent = size(f.size);
       var x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove ' + f.name);
-      x.onclick = function () { files.splice(i, 1); renderFiles(); };
+      x.onclick = function () { files.splice(i, 1); renderPicked(); };
       li.appendChild(n); li.appendChild(z); li.appendChild(x); filesEl.appendChild(li);
     });
     drop.classList.toggle('has-file', files.length > 0);
@@ -386,7 +386,7 @@
       if (!files.some(function (g) { return g.name === f.name && g.size === f.size; })) files.push(f);
     });
     if (skipped) showError(skipped + ' file(s) skipped: only PDFs are supported.');
-    renderFiles();
+    renderPicked();
   }
   fileEl.addEventListener('change', function () { addFiles(fileEl.files); fileEl.value = ''; });
   ['dragenter', 'dragover'].forEach(function (e) { drop.addEventListener(e, function (ev) { ev.preventDefault(); drop.classList.add('over'); }); });
@@ -497,13 +497,13 @@
         startCountdown(d.expires_in);
         var first = d.files.filter(function (f) { return f.ok; })[0];
         if (!R.folder || !d.files.some(function (f) { return f.folder === R.folder; })) R.folder = d.combined ? '__all__' : (first && first.folder);
-        renderFiles(); selectFile(R.folder, null);
+        renderResultFiles(); selectFile(R.folder, null);
         $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
       })
       .catch(function (err) { showError(err.message); });
   }
   function csvUrl(path, dl) { return '/jobs/' + R.id + '/csv?path=' + encodeURIComponent(path) + (dl ? '&download=1' : ''); }
-  function renderFiles() {
+  function renderResultFiles() {
     var ul = $('r-files'); ul.innerHTML = '';
     var d = R.data;
     if (d.combined) {
@@ -531,7 +531,7 @@
     li.appendChild(row); return li;
   }
   function selectFile(folder, path) {
-    R.folder = folder; renderFiles();
+    R.folder = folder; renderResultFiles();
     var d = R.data, list = $('r-list'); list.innerHTML = '';
     if (folder === '__all__') {
       R.file = 'all_keywords.csv'; $('r-note').textContent = 'Keyword matches from every PDF in one sheet.';
@@ -580,7 +580,7 @@
       msg.textContent = (j.added.length ? 'Added: ' + j.added.join(', ') + '. ' : '') + (j.skipped.length ? 'Already searched: ' + j.skipped.join(', ') + '.' : '');
       $('more-kw').value = '';
       if (j.added.length) { var keep = R.file; return fetch('/jobs/' + R.id + '/results').then(function (r) { return r.json(); }).then(function (d) {
-        R.data = d; renderFiles(); selectFile(R.folder, keep === (R.folder + '/keywords.csv') || keep === 'all_keywords.csv' ? keep : null); }); }
+        R.data = d; renderResultFiles(); selectFile(R.folder, keep === (R.folder + '/keywords.csv') || keep === 'all_keywords.csv' ? keep : null); }); }
     }).catch(function (err) { msg.textContent = err.message; })
       .then(function () { $('more-btn').disabled = false; });
   });
