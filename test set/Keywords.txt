@@ -1,0 +1,36 @@
+Basic Price
+Cash Discount
+Quantity Discount
+Trade Discount
+Other discounts
+Penalty
+Failure
+Charges towards Non-fulfilment of Commitment
+ET failure
+With effect from
+WEF
+W.E.F
+Credit Terms
+Mode Of Payment
+Packaging
+Cut bags 
+Torn Bags
+Freight
+Credit Period
+Standarised Non-Prime Grades
+Standarised Non Prime Grades
+Early Payment Incentive
+EPI
+Monthly Upliftment Incentive 
+MUI
+Zonal General Trade Price
+ZGTP
+Delayed Payment Charges
+Trade Discount – Grade Specific 
+TD-GS
+Grade Specific Trade Discount
+GSTD
+GS-TD
+
+
+

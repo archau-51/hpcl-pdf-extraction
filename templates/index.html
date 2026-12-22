@@ -120,6 +120,39 @@
     .status { margin-top: 22px; color: var(--muted); font-size: .92rem; min-height: 1.4em; }
     .status.ok { color: var(--accent); font-weight: 600; }
     noscript p { color: var(--muted); font-size: .9rem; }
+    /* OCR indicator */
+    .ocr { display: inline-flex; align-items: center; gap: 8px; font-size: .85rem; margin: 0 0 14px 34px; color: var(--muted); }
+    .ocr .dot { width: 9px; height: 9px; background: #3fa36b; flex: none; }
+    .ocr.off .dot { background: var(--accent); }
+    .ocr b { color: var(--ink); font-weight: 600; }
+
+    /* Chosen files */
+    .files { list-style: none; margin: 10px 0 0; padding: 0; max-height: 190px; overflow: auto; }
+    .files li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--soft); font-size: .92rem; }
+    .files .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .files .fsize { color: var(--muted); font-size: .8rem; font-family: ui-monospace, Consolas, monospace; }
+    .files button { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 0 4px; }
+    .files button:hover { color: var(--accent); }
+
+    /* Progress */
+    .progress { border-top: 1px solid var(--rule); padding: 18px 0 0; margin-top: 10px; }
+    .progress[hidden] { display: none; }
+    .p-head { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; margin-bottom: 8px; }
+    .p-head h3 { margin: 0; font: 600 1.2rem/1.3 system-ui, sans-serif; }
+    .p-pct { font: 700 .95rem ui-monospace, Consolas, monospace; color: var(--accent); }
+    .bar { height: 8px; background: var(--soft); overflow: hidden; }
+    .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+    .bar.busy > i { background-image: linear-gradient(90deg, transparent 0 40%, rgba(255,255,255,.35) 50%, transparent 60% 100%); background-size: 200% 100%; animation: sheen 1.4s linear infinite; background-color: var(--accent); }
+    @keyframes sheen { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+    .p-current { color: var(--muted); font-size: .9rem; margin: 8px 0 12px; min-height: 1.4em; }
+    .log {
+      font: .8rem/1.65 ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--soft); padding: 12px 14px;
+      height: 220px; overflow: auto; white-space: pre-wrap; border-left: 2px solid var(--accent);
+    }
+    .log .t { color: var(--muted); margin-right: 8px; }
+    .log .bad { color: var(--accent); }
+    .result { margin-top: 14px; font-size: .95rem; }
+    .result a { color: var(--accent); font-weight: 600; }
   </style>
 </head>
 <body>
@@ -127,41 +160,38 @@
   <header class="hero">
     <div class="hero-top">
       <div>
-        <h1>Tables and keywords, <em>pulled out</em> of any PDF.</h1>
-        <p class="lead">Upload a PDF to pull out its tables as spreadsheets and find every sentence that mentions the keywords you care about.</p>
+        <h1>Tables and keywords, <em>pulled out</em> of your PDFs.</h1>
+        <p class="lead">Upload one PDF or a whole batch to pull out their tables as spreadsheets and find every sentence that mentions the keywords you care about.</p>
       </div>
       <button class="theme" id="theme" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">Light / Dark</button>
     </div>
     <div class="flow" aria-label="How it works">
-      <span class="pill">Your PDF</span><span class="arrow">→</span>
+      <span class="pill">Your PDFs</span><span class="arrow">→</span>
       <span class="pill">Tables → CSV</span><span class="arrow">+</span>
       <span class="pill">Keyword matches → CSV</span><span class="arrow">→</span>
       <span class="pill">out.zip</span>
     </div>
   </header>
 
-  <div id="alerts">
-    {% with messages = get_flashed_messages() %}
-      {% for message in messages %}
-        <div class="alert" role="alert">{{ message }}</div>
-      {% endfor %}
-    {% endwith %}
-  </div>
+  <div id="alerts"></div>
 
-  <form id="form" class="grid" action="/success" method="post" enctype="multipart/form-data" novalidate>
-    <!-- The server requires this flag for keyword search; keywords are always part of the job. -->
-    <input type="hidden" name="keywords" value="on">
-
+  <form id="form" class="grid" novalidate>
     <div class="col">
     <section class="card">
-      <h2 class="step"><span class="num">1</span>Choose your PDF</h2>
-      <p class="hint">Scanned PDFs work too if OCR is set up on the server.</p>
-      <input id="file" type="file" name="file" accept="application/pdf,.pdf">
+      <h2 class="step"><span class="num">1</span>Choose your PDFs</h2>
+      <p class="hint">Select as many as you like. Each one is processed in turn.</p>
+      {% if ocr_available %}
+      <p class="ocr" id="ocr"><span class="dot"></span><span><b>OCR available</b> — scanned pages are read automatically</span></p>
+      {% else %}
+      <p class="ocr off" id="ocr" title="Missing: {{ ocr_missing|join(', ') }}"><span class="dot"></span><span><b>OCR unavailable</b> — scanned pages will be skipped (missing {{ ocr_missing|join(', ') }})</span></p>
+      {% endif %}
+      <input id="file" type="file" accept="application/pdf,.pdf" multiple>
       <label class="drop" for="file" id="drop">
         <span class="icon">↑</span>
-        <strong id="drop-title">Click to choose a PDF, or drag it here</strong>
+        <strong id="drop-title">Click to choose PDFs, or drag them here</strong>
         <span id="drop-sub">PDF files only</span>
       </label>
+      <ul class="files" id="files"></ul>
     </section>
 
     <section class="card">
@@ -170,12 +200,10 @@
       <div class="chips" id="chips">
         <input id="kw-input" type="text" placeholder="e.g. revenue, net profit, emissions" autocomplete="off" aria-label="Keywords">
       </div>
-      <input type="hidden" name="keywords_l" id="keywords_l">
     </section>
     </div>
 
     <div class="col side">
-
     <section class="card">
       <h2 class="step"><span class="num">3</span>Choose what to extract</h2>
       <p class="hint">Tables and sentence matches are always included.</p>
@@ -183,7 +211,7 @@
       <div class="option fixed">
         <input type="checkbox" checked disabled id="o-tables">
         <label for="o-tables"><b>Tables <span class="tag">ALWAYS ON</span></b>
-          <small>Every table found in the PDF is saved as its own CSV file.</small></label>
+          <small>Every table found in each PDF is saved as its own CSV file.</small></label>
       </div>
       <div class="option fixed">
         <input type="checkbox" checked disabled id="o-simple">
@@ -191,7 +219,7 @@
           <small>Lists every sentence in the document that contains each keyword.</small></label>
       </div>
       <div class="option">
-        <input type="checkbox" name="keywords_a" id="o-adv">
+        <input type="checkbox" id="o-adv">
         <label for="o-adv"><b>Advanced search (AI summary)</b>
           <small>A small local AI model reads the passages around each keyword and writes a short answer about it,
             added as an extra column. Slower than a plain search, and the first run downloads the model (about 3&nbsp;GB).</small></label>
@@ -202,16 +230,24 @@
       <h3>What you get</h3>
       <div class="tree">
         out.zip<br>
-        &nbsp;├ out-page-1-table-1.csv <span class="dim">one per table</span><br>
-        &nbsp;└ keywords.csv <span class="dim">one row per matching sentence</span>
+        &nbsp;├ &lt;pdf name&gt;/ <span class="dim">one folder per PDF</span><br>
+        &nbsp;│&nbsp;├ table-page-1-table-1.csv <span class="dim">one per table</span><br>
+        &nbsp;│&nbsp;└ keywords.csv <span class="dim">one row per matching sentence</span><br>
+        &nbsp;└ all_keywords.csv <span class="dim">every PDF combined (2+ PDFs)</span>
       </div>
     </section>
 
     <button class="submit" id="submit" type="submit">Extract tables &amp; keywords</button>
-    <div class="status" id="status" role="status" aria-live="polite"></div>
-    <noscript><p>JavaScript is off: type your keywords comma-separated into the field above and submit.</p></noscript>
     </div>
   </form>
+
+  <section class="progress" id="progress" hidden aria-live="polite">
+    <div class="p-head"><h3 id="p-title">Working…</h3><span class="p-pct" id="p-pct">0%</span></div>
+    <div class="bar busy" id="bar"><i id="bar-fill"></i></div>
+    <div class="p-current" id="p-current"></div>
+    <div class="log" id="log" role="log"></div>
+    <div class="result" id="result"></div>
+  </section>
 </div>
 
 <script>
@@ -225,33 +261,48 @@
     root.dataset.theme = next; localStorage.setItem('theme', next);
   };
 
-  var form = document.getElementById('form'), fileEl = document.getElementById('file'),
-      drop = document.getElementById('drop'), status = document.getElementById('status'),
-      alerts = document.getElementById('alerts'), btn = document.getElementById('submit');
+  function $(id) { return document.getElementById(id); }
+  var form = $('form'), fileEl = $('file'), drop = $('drop'), alerts = $('alerts'), btn = $('submit'),
+      filesEl = $('files'), files = [];
 
   function showError(msg) {
     alerts.innerHTML = '';
     var d = document.createElement('div'); d.className = 'alert'; d.setAttribute('role', 'alert'); d.textContent = msg;
     alerts.appendChild(d); window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  function size(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
 
-  // File picking + drag and drop
-  function showFile() {
-    var f = fileEl.files[0];
-    drop.classList.toggle('has-file', !!f);
-    document.getElementById('drop-title').textContent = f ? f.name : 'Click to choose a PDF, or drag it here';
-    document.getElementById('drop-sub').textContent = f ? (f.size / 1048576).toFixed(2) + ' MB — click to change' : 'PDF files only';
+  // File picking + drag and drop (multiple)
+  function renderFiles() {
+    filesEl.innerHTML = '';
+    files.forEach(function (f, i) {
+      var li = document.createElement('li');
+      var n = document.createElement('span'); n.className = 'fname'; n.textContent = f.name; n.title = f.name;
+      var z = document.createElement('span'); z.className = 'fsize'; z.textContent = size(f.size);
+      var x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove ' + f.name);
+      x.onclick = function () { files.splice(i, 1); renderFiles(); };
+      li.appendChild(n); li.appendChild(z); li.appendChild(x); filesEl.appendChild(li);
+    });
+    drop.classList.toggle('has-file', files.length > 0);
+    $('drop-title').textContent = files.length ? files.length + ' PDF' + (files.length > 1 ? 's' : '') + ' selected' : 'Click to choose PDFs, or drag them here';
+    $('drop-sub').textContent = files.length ? 'Click or drop to add more' : 'PDF files only';
   }
-  fileEl.addEventListener('change', showFile);
+  function addFiles(list) {
+    var skipped = 0;
+    Array.prototype.forEach.call(list, function (f) {
+      if (!/\.pdf$/i.test(f.name)) { skipped++; return; }
+      if (!files.some(function (g) { return g.name === f.name && g.size === f.size; })) files.push(f);
+    });
+    if (skipped) showError(skipped + ' file(s) skipped: only PDFs are supported.');
+    renderFiles();
+  }
+  fileEl.addEventListener('change', function () { addFiles(fileEl.files); fileEl.value = ''; });
   ['dragenter', 'dragover'].forEach(function (e) { drop.addEventListener(e, function (ev) { ev.preventDefault(); drop.classList.add('over'); }); });
   ['dragleave', 'drop'].forEach(function (e) { drop.addEventListener(e, function (ev) { ev.preventDefault(); drop.classList.remove('over'); }); });
-  drop.addEventListener('drop', function (ev) {
-    if (ev.dataTransfer.files.length) { fileEl.files = ev.dataTransfer.files; showFile(); }
-  });
+  drop.addEventListener('drop', function (ev) { addFiles(ev.dataTransfer.files); });
 
   // Keyword chips
-  var chips = document.getElementById('chips'), input = document.getElementById('kw-input'),
-      hidden = document.getElementById('keywords_l'), words = [];
+  var chips = $('chips'), input = $('kw-input'), words = [];
   function render() {
     chips.querySelectorAll('.chip').forEach(function (c) { c.remove(); });
     words.forEach(function (w, i) {
@@ -260,7 +311,6 @@
       x.onclick = function () { words.splice(i, 1); render(); };
       c.appendChild(x); chips.insertBefore(c, input);
     });
-    hidden.value = words.join(',');
   }
   function commit() {
     input.value.split(',').forEach(function (w) {
@@ -276,33 +326,66 @@
   });
   input.addEventListener('blur', commit);
 
-  // Submit via fetch so we can show progress and errors, then save the zip
-  form.addEventListener('submit', function (e) {
-    commit();
-    if (!fileEl.files.length) { e.preventDefault(); return showError('Please choose a PDF file to upload.'); }
-    if (!words.length) { e.preventDefault(); return showError('Please enter at least one keyword.'); }
-    if (!window.fetch) return; // fall back to a normal form post
-    e.preventDefault();
-    alerts.innerHTML = ''; btn.disabled = true; status.className = 'status';
-    status.textContent = document.getElementById('o-adv').checked
-      ? 'Working… advanced search can take a few minutes.' : 'Working… this can take a moment for large PDFs.';
-    fetch('/success', { method: 'POST', body: new FormData(form) })
-      .then(function (r) {
-        var type = r.headers.get('Content-Type') || '';
-        if (r.ok && type.indexOf('zip') >= 0) {
-          return r.blob().then(function (b) {
-            var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'out.zip';
-            document.body.appendChild(a); a.click(); a.remove();
-            status.className = 'status ok'; status.textContent = 'Done — out.zip has been downloaded.';
-          });
+  // Progress panel
+  var panel = $('progress'), logEl = $('log'), timer = null;
+  function logLine(l) {
+    var d = document.createElement('div');
+    var t = document.createElement('span'); t.className = 't'; t.textContent = l.t;
+    var m = document.createElement('span'); m.textContent = l.msg;
+    if (/FAILED|Stopped/.test(l.msg)) m.className = 'bad';
+    d.appendChild(t); d.appendChild(m); logEl.appendChild(d);
+  }
+  function setProgress(done, total) {
+    var pct = total ? Math.round(done / total * 100) : 0;
+    $('bar-fill').style.width = pct + '%'; $('p-pct').textContent = pct + '%';
+  }
+  function finish() {
+    clearInterval(timer); timer = null; btn.disabled = false;
+    $('bar').classList.remove('busy');
+  }
+  function poll(id, since) {
+    fetch('/jobs/' + id + '?since=' + since)
+      .then(function (r) { if (!r.ok) throw new Error('Lost track of the job (the server may have restarted).'); return r.json(); })
+      .then(function (j) {
+        var atBottom = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 30;
+        j.log.forEach(logLine);
+        if (atBottom) logEl.scrollTop = logEl.scrollHeight;
+        setProgress(j.done, j.total);
+        $('p-current').textContent = j.status === 'queued' ? 'Waiting for another batch to finish…' : (j.current ? 'Processing ' + j.current : '');
+        if (j.status === 'done') {
+          finish(); $('p-title').textContent = 'Finished';
+          var msg = j.ok + ' PDF' + (j.ok === 1 ? '' : 's') + ' processed' + (j.failed ? ', ' + j.failed + ' failed (see errors.txt in the zip)' : '') + '. ';
+          var a = document.createElement('a'); a.href = '/jobs/' + id + '/download'; a.textContent = 'Download out.zip again';
+          $('result').textContent = msg; $('result').appendChild(a);
+          var d = document.createElement('a'); d.href = a.href; d.download = 'out.zip'; document.body.appendChild(d); d.click(); d.remove();
+        } else if (j.status === 'error') {
+          finish(); $('p-title').textContent = 'Failed'; showError(j.error || 'Processing failed.');
+        } else {
+          timer = setTimeout(function () { poll(id, j.next); }, 600);
         }
-        return r.text().then(function (html) {
-          var m = new DOMParser().parseFromString(html, 'text/html').querySelector('.alert');
-          throw new Error(m ? m.textContent : 'Something went wrong while processing that PDF.');
-        });
       })
-      .catch(function (err) { status.textContent = ''; showError(err.message); })
-      .then(function () { btn.disabled = false; });
+      .catch(function (err) { finish(); $('p-title').textContent = 'Failed'; showError(err.message); });
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    commit(); alerts.innerHTML = '';
+    if (!files.length) return showError('Please choose at least one PDF file.');
+    if (!words.length) return showError('Please enter at least one keyword.');
+    var fd = new FormData();
+    files.forEach(function (f) { fd.append('files', f, f.name); });
+    fd.append('keywords_l', words.join(','));
+    if ($('o-adv').checked) fd.append('keywords_a', 'on');
+
+    btn.disabled = true;
+    panel.hidden = false; logEl.innerHTML = ''; $('result').textContent = '';
+    $('p-title').textContent = 'Working…'; $('bar').classList.add('busy'); setProgress(0, 1);
+    $('p-current').textContent = 'Uploading…';
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    fetch('/jobs', { method: 'POST', body: fd })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Upload failed.'); return j; }); })
+      .then(function (j) { poll(j.id, 0); })
+      .catch(function (err) { finish(); panel.hidden = true; showError(err.message); });
   });
 })();
 </script>

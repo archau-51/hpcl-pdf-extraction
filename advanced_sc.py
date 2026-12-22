@@ -23,6 +23,11 @@ _model = None
 _tokenizer = None
 
 
+def model_loaded():
+    """True once the LLM has been loaded into memory in this process."""
+    return _model is not None
+
+
 def _model_name():
     return os.environ.get("HPCL_LLM_MODEL", DEFAULT_MODEL)
 

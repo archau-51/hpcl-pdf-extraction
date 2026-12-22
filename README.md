@@ -34,20 +34,16 @@
 
 ## How it works
 
-1. Upload a PDF and, optionally, tick "Keywords" and enter comma-separated keywords (and "Advanced Search" for an AI-written summary per keyword).
-2. Each request gets its own temp directory, so concurrent uploads don't collide, and everything is cleaned up after the response is built.
-3. Text is extracted page by page with `pypdf`. Pages with no extractable text (usually scanned pages) fall back to OCR (`pdf2image` + `pytesseract`) if the OCR dependencies are installed; otherwise that page is left blank and a message is logged.
+1. Choose one or more PDFs, enter comma-separated keywords, and optionally tick "Advanced search". The page shows whether OCR is available on the server.
+2. Submitting starts a background job. The page polls it and shows a progress bar and live log (per-file and per-page steps, OCR use, table counts, AI keyword searches). Batches are processed one at a time, in order; a PDF that can't be read is logged and skipped, and the rest carry on.
+3. Text is extracted page by page with `pypdf`. Pages with no extractable text (usually scanned pages) fall back to OCR (`pdf2image` + `pytesseract`) if the OCR dependencies are installed; otherwise that page is left blank and the log says so.
 4. `camelot` extracts any tables into a CSV per table.
 5. For each keyword, `simple_sc.py` splits the text into sentences (NLTK) and returns every sentence containing it. If "Advanced Search" is ticked, `advanced_sc.py` also gathers the passages around each keyword (matching sentences plus one neighbour either side) and asks a small local instruction-tuned LLM (default `Qwen/Qwen2.5-1.5B-Instruct`) what the document says about it, adding the short answer as an extra column. Keywords that never appear get "Not mentioned in the document." without calling the model. The model is loaded once per process and reused; it runs on the GPU if `torch` can see one, otherwise on CPU (roughly 5s per keyword). The first use downloads ~3 GB of weights from Hugging Face. Set `HPCL_LLM_MODEL` to use a different model (a Hugging Face id or a local folder), e.g. `Qwen/Qwen2.5-3B-Instruct`.
-6. Everything is bundled into one zip (table CSVs + `keywords.csv`) and returned as a download.
-
-Submitting the form without keywords redirects back to the upload page with a message instead of failing silently.
-
-Set the `FLASK_SECRET_KEY` env var to a fixed value for anything long-lived, otherwise a random key is generated each time the app starts (fine for local use, but flashed messages won't survive a restart).
+6. Everything is bundled into one `out.zip`: a folder per PDF with its table CSVs and `keywords.csv`, plus a combined `all_keywords.csv` for batches and an `errors.txt` if any PDF failed. Results are held in memory for an hour so they can be re-downloaded from the page; temp files are removed as soon as the job ends.
 
 ## Testing
 
-Unit tests cover `simple_sc.extract_info` and `advanced_sc.adv_extract` (with the LLM call mocked out, so no model download or network needed).
+Unit tests cover `simple_sc.extract_info`, `advanced_sc.adv_extract` (with the LLM call mocked out, so no model download or network needed) and the job/batch endpoints in `main.py`.
 
 ```shell
 pip install -r requirements-dev.txt
