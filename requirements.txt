@@ -3,11 +3,11 @@ Flask
 pypdf
 Werkzeug
 pandas
-transformers
+transformers<5
+torch
 numpy
 nltk
 opencv-python
 ghostscript
-tensorflow
 pytesseract
 pdf2image
