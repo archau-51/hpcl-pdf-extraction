@@ -229,7 +229,7 @@
       <div class="option fixed">
         <input type="checkbox" checked disabled id="o-tables">
         <label for="o-tables"><b>Tables <span class="tag">ALWAYS ON</span></b>
-          <small>Every table found in each PDF is saved as its own CSV file.</small></label>
+          <small>Every table found in each PDF is saved as its own CSV file. Scanned pages are rebuilt from OCR.</small></label>
       </div>
       <div class="option fixed">
         <input type="checkbox" checked disabled id="o-simple">
@@ -249,7 +249,7 @@
       <div class="tree">
         out.zip<br>
         &nbsp;├ &lt;pdf name&gt;/ <span class="dim">one folder per PDF</span><br>
-        &nbsp;│&nbsp;├ table-page-1-table-1.csv <span class="dim">one per table</span><br>
+        &nbsp;│&nbsp;├ table-page-1-table-1.csv <span class="dim">one per table (ocr-… if scanned)</span><br>
         &nbsp;│&nbsp;└ keywords.csv <span class="dim">one row per matching sentence</span><br>
         &nbsp;└ all_keywords.csv <span class="dim">every PDF combined (2+ PDFs)</span>
       </div>

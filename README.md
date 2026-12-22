@@ -43,7 +43,7 @@
 1. Choose one or more PDFs, enter comma-separated keywords, and optionally tick "Advanced search". The page shows whether OCR is available on the server.
 2. Submitting starts a background job. The page polls it and shows a progress bar and live log (per-file and per-page steps, OCR use, table counts, AI keyword searches). Batches are processed one at a time, in order; a PDF that can't be read is logged and skipped, and the rest carry on.
 3. Text is extracted page by page with `pypdf`. Pages with no extractable text (usually scanned pages) fall back to OCR (`pdf2image` + `pytesseract`) if the OCR dependencies are installed; otherwise that page is left blank and the log says so.
-4. `camelot` extracts any tables into a CSV per table.
+4. `camelot` extracts any tables into a CSV per table. It can't read scanned pages, so for pages that went through OCR the tables are rebuilt from Tesseract's word positions instead (`ocr_tables.py`): ruled borders are erased, words are grouped into lines, runs of multi-cell lines become tables, and columns are split on the whitespace gutters shared by the rows. These are saved as `ocr-page-<n>-table-<k>.csv`. Accuracy depends on OCR quality, so expect the odd misread cell.
 5. For each keyword, `simple_sc.py` splits the text into sentences (NLTK) and returns every sentence containing it. If "Advanced Search" is ticked, `advanced_sc.py` also gathers the passages around each keyword (matching sentences plus one neighbour either side) and asks a small local instruction-tuned LLM (default `Qwen/Qwen2.5-1.5B-Instruct`) what the document says about it, adding the short answer as an extra column. Keywords that never appear get "Not mentioned in the document." without calling the model. The model is loaded once per process and reused; it runs on the GPU if `torch` can see one (about 1s per keyword on an RTX 3080), otherwise on CPU (roughly 5s per keyword). The first use downloads ~3 GB of weights from Hugging Face. Set `HPCL_LLM_MODEL` to use a different model (a Hugging Face id or a local folder), e.g. `Qwen/Qwen2.5-3B-Instruct`.
 6. Everything is bundled into one `out.zip`: a folder per PDF with its table CSVs and `keywords.csv`, plus a combined `all_keywords.csv` for batches and an `errors.txt` if any PDF failed. Results are held in memory for an hour so they can be re-downloaded from the page; temp files are removed as soon as the job ends.
 
@@ -51,7 +51,7 @@ The top of the page shows live server stats (CPU, memory, GPU utilisation/temper
 
 ## Testing
 
-Unit tests cover `simple_sc.extract_info`, `advanced_sc.adv_extract` (with the LLM call mocked out, so no model download or network needed) and the job/batch endpoints in `main.py`.
+Unit tests cover `simple_sc.extract_info`, `advanced_sc.adv_extract` (with the LLM call mocked out, so no model download or network needed) the job/batch endpoints in `main.py`, and the OCR table reconstruction.
 
 ```shell
 pip install -r requirements-dev.txt

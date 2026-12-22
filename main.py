@@ -18,17 +18,20 @@ from pypdf import PdfReader
 from werkzeug.utils import secure_filename
 
 import advanced_sc
+import ocr_tables
 from advanced_sc import adv_extract
 from simple_sc import extract_info
 
 try:
     import pytesseract
     from pdf2image import convert_from_path
+    from pytesseract import Output
 
     _OCR_LIBS_AVAILABLE = True
 except ImportError:
     pytesseract = None
     convert_from_path = None
+    Output = None
     _OCR_LIBS_AVAILABLE = False
 
 
@@ -75,20 +78,35 @@ if OCR_MISSING:
     )
 
 
+OCR_DPI = 300
+
+
 def _ocr_page(pdf_path, page_number):
-    """OCR a single (1-indexed) page. Returns "" if OCR isn't available or fails."""
+    """OCR a single (1-indexed) page.
+
+    Returns (text, tables): the page text, and any tables rebuilt from the
+    word positions (see ocr_tables.py) as lists of rows. Returns ("", []) if
+    OCR isn't available or fails.
+    """
     if not OCR_AVAILABLE:
-        return ""
+        return "", []
     try:
         images = convert_from_path(
-            pdf_path, first_page=page_number, last_page=page_number, poppler_path=_POPPLER_PATH
+            pdf_path, first_page=page_number, last_page=page_number, dpi=OCR_DPI, poppler_path=_POPPLER_PATH
         )
         if not images:
-            return ""
-        return pytesseract.image_to_string(images[0])
+            return "", []
+        img = images[0]
+        try:
+            img = ocr_tables.remove_table_lines(img)  # ruled borders confuse Tesseract
+        except Exception as e:
+            print(f"Could not clean table lines on page {page_number}: {e}")
+        # psm 6 (a uniform block of text) keeps table rows intact
+        data = pytesseract.image_to_data(img, config="--psm 6", output_type=Output.DICT)
+        return ocr_tables.parse_page(data)
     except Exception as e:
         print(f"OCR failed for page {page_number} of {pdf_path}: {e}")
-        return ""
+        return "", []
 
 
 def ocr_pdf(pdf_path, on_page=None):
@@ -99,7 +117,9 @@ def ocr_pdf(pdf_path, on_page=None):
     the OCR system dependencies are available (see OCR_AVAILABLE above).
 
     on_page(page, total, used_ocr, text) is called after each page.
-    Returns a list of per-page text, or None if the PDF couldn't be opened.
+    Returns (texts, tables), or None if the PDF couldn't be opened:
+      texts  - list of per-page text
+      tables - list of (page_number, rows) for tables rebuilt from OCR
     """
     try:
         reader = PdfReader(pdf_path)
@@ -108,7 +128,7 @@ def ocr_pdf(pdf_path, on_page=None):
         print(f"Error reading {pdf_path}: {e}")
         return None
 
-    texts = []
+    texts, tables = [], []
     for i, page in enumerate(reader.pages, start=1):
         try:
             text = page.extract_text() or ""
@@ -118,11 +138,12 @@ def ocr_pdf(pdf_path, on_page=None):
         used_ocr = False
         if not text.strip():
             used_ocr = OCR_AVAILABLE
-            text = _ocr_page(pdf_path, i)
+            text, page_tables = _ocr_page(pdf_path, i)
+            tables.extend((i, t) for t in page_tables)
         texts.append(text)
         if on_page:
             on_page(i, total, used_ocr, text)
-    return texts
+    return texts, tables
 
 
 # ---------------------------------------------------------------- processing
@@ -157,9 +178,10 @@ def process_pdf(pdf_path, out_dir, kwrs, advanced, log, tick):
         tick()
 
     log("  Reading text…")
-    texts = ocr_pdf(pdf_path, on_page)
-    if texts is None:
+    result = ocr_pdf(pdf_path, on_page)
+    if result is None:
         raise ValueError("could not read the PDF (corrupted or password protected?)")
+    texts, scanned_tables = result
     blank = sum(1 for t in texts if not t.strip())
     if blank and not OCR_AVAILABLE:
         log(f"  {blank} page(s) have no text and OCR is unavailable, so they were skipped")
@@ -172,6 +194,17 @@ def process_pdf(pdf_path, out_dir, kwrs, advanced, log, tick):
         log(f"  Found {tables.n} table(s)")
     except Exception as e:
         log(f"  Table extraction failed: {e}")
+    # Scanned pages have no text layer for camelot to read, so write the tables
+    # rebuilt from OCR instead (one CSV per table, numbered per page).
+    per_page = {}
+    for page_no, rows in scanned_tables:
+        per_page[page_no] = per_page.get(page_no, 0) + 1
+        pd.DataFrame(rows).to_csv(
+            os.path.join(out_dir, f"ocr-page-{page_no}-table-{per_page[page_no]}.csv"),
+            header=False, index=False, encoding="utf-8",
+        )
+    if scanned_tables:
+        log(f"  Rebuilt {len(scanned_tables)} table(s) from OCR on {len(per_page)} scanned page(s)")
     tick()
 
     log(f"  Searching {len(kwrs)} keyword(s)…")
