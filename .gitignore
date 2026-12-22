@@ -95,3 +95,4 @@ etc/jupyter/nbconfig/notebook.d/__pycache__/.idea/inspectionProfiles/profiles_se
 etc/jupyter/nbconfig/notebook.d/workflows/qodana_code_quality.yml
 etc/jupyter/nbconfig/notebook.d/__pycache__/.idea/workspace.xml
 .venv/
+poppler-*/

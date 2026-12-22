@@ -20,7 +20,7 @@
    * [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) - the OCR engine used by `pytesseract`.
    * [Poppler](https://poppler.freedesktop.org/) - provides `pdftoppm`/`pdftocairo`, used by `pdf2image` to rasterize pages for OCR. On Windows, grab a build from [oschwartz10612/poppler-windows](https://github.com/oschwartz10612/poppler-windows); on Debian/Ubuntu, `apt install poppler-utils`; on macOS, `brew install poppler`.
 
-   Both need to be on `PATH`. If they aren't found, the app still runs - it just skips OCR for scanned pages with no extractable text and logs a message saying so.
+   Tesseract needs to be on `PATH`. Poppler can be on `PATH` too, or you can unpack it into the project folder (e.g. `poppler-26.09.0/`), where the app will find it automatically. If they aren't found, the app still runs - it just skips OCR for scanned pages with no extractable text and logs a message saying so.
 
 ## Usage
 

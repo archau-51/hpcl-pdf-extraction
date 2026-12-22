@@ -1,4 +1,5 @@
 import gc
+import glob
 import io
 import os
 import random
@@ -37,9 +38,27 @@ except ImportError:
 # install for us: the Tesseract OCR engine, and poppler (for pdf2image's
 # page-to-image rendering). Check for both up front so we can degrade
 # gracefully (skip OCR, log why) instead of crashing mid-request.
+def _find_bundled_poppler():
+    """Return the bin dir of a poppler copy unpacked inside the project
+    (e.g. poppler-26.09.0/Library/bin), or None. Lets the app work without
+    poppler being on PATH."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for pattern in ("poppler*/Library/bin", "poppler*/bin"):
+        for d in sorted(glob.glob(os.path.join(here, pattern))):
+            if os.path.exists(os.path.join(d, "pdftoppm.exe")) or os.path.exists(os.path.join(d, "pdftoppm")):
+                return d
+    return None
+
+
+_POPPLER_PATH = None
+if shutil.which("pdftoppm") is None and shutil.which("pdftocairo") is None:
+    _POPPLER_PATH = _find_bundled_poppler()
+
 _TESSERACT_AVAILABLE = _OCR_LIBS_AVAILABLE and shutil.which("tesseract") is not None
 _POPPLER_AVAILABLE = _OCR_LIBS_AVAILABLE and (
-    shutil.which("pdftoppm") is not None or shutil.which("pdftocairo") is not None
+    _POPPLER_PATH is not None
+    or shutil.which("pdftoppm") is not None
+    or shutil.which("pdftocairo") is not None
 )
 OCR_AVAILABLE = _OCR_LIBS_AVAILABLE and _TESSERACT_AVAILABLE and _POPPLER_AVAILABLE
 
@@ -70,7 +89,9 @@ def _ocr_page(pdf_path, page_number):
     if not OCR_AVAILABLE:
         return ""
     try:
-        images = convert_from_path(pdf_path, first_page=page_number, last_page=page_number)
+        images = convert_from_path(
+            pdf_path, first_page=page_number, last_page=page_number, poppler_path=_POPPLER_PATH
+        )
         if not images:
             return ""
         return pytesseract.image_to_string(images[0])
