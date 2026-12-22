@@ -20,10 +20,26 @@
       margin: 0; background: var(--bg); color: var(--text);
       font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
-    .wrap { max-width: 680px; margin: 0 auto; padding: 40px 20px 60px; }
-    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-    h1 { font-size: 1.7rem; margin: 0 0 6px; letter-spacing: -.01em; }
-    .lead { color: var(--muted); margin: 0 0 28px; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 24px 56px; }
+    .hero {
+      position: relative; border-radius: 16px; padding: 30px 32px 26px; margin-bottom: 22px;
+      background: linear-gradient(135deg, var(--accent-soft), var(--card) 70%);
+      border: 1px solid var(--border);
+    }
+    .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+    h1 { font-size: 2rem; margin: 0 0 8px; letter-spacing: -.02em; }
+    h1 em { font-style: normal; color: var(--accent); }
+    .lead { color: var(--muted); margin: 0; max-width: 620px; }
+    .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 22px; font-size: .9rem; }
+    .flow .pill {
+      background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px;
+      display: inline-flex; gap: 6px; align-items: center;
+    }
+    .flow .arrow { color: var(--muted); }
+    .grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 22px; align-items: start; }
+    .col { display: flex; flex-direction: column; min-width: 0; }
+    .side { position: sticky; top: 20px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } .side { position: static; } .hero { padding: 22px 20px; } }
     .theme {
       background: none; border: 1px solid var(--border); color: var(--text);
       border-radius: 8px; width: 40px; height: 40px; cursor: pointer; font-size: 1.1rem; flex: none;
@@ -44,9 +60,10 @@
     /* Upload drop zone */
     .drop {
       display: block; border: 2px dashed var(--border); border-radius: 10px; padding: 26px 16px;
-      text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+      text-align: center; cursor: pointer; transition: border-color .15s, background .15s; padding-top: 44px; padding-bottom: 44px;
     }
     .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+    .drop .icon { display: block; font-size: 2rem; margin-bottom: 6px; color: var(--accent); }
     .drop strong { display: block; }
     .drop span { color: var(--muted); font-size: .9rem; }
     .drop.has-file { border-style: solid; border-color: var(--accent); }
@@ -55,7 +72,7 @@
 
     /* Keyword chips */
     .chips {
-      display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 10px; min-height: 110px; border: 1px solid var(--border);
       border-radius: 8px; background: var(--bg); cursor: text;
     }
     .chips:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
@@ -81,11 +98,12 @@
     .tag { font-size: .72rem; background: var(--accent-soft); color: var(--accent); border-radius: 4px; padding: 1px 6px; margin-left: 6px; font-weight: 600; vertical-align: 1px; }
 
     .output { font-size: .92rem; color: var(--muted); }
-    .output code { background: var(--accent-soft); color: var(--text); padding: 1px 6px; border-radius: 4px; }
-    .output ul { margin: 6px 0 0; padding-left: 20px; }
+    .output h3 { margin: 0 0 10px; font-size: 1rem; color: var(--text); }
+    .tree { font: .88rem/1.7 ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; color: var(--text); }
+    .tree .dim { color: var(--muted); font-family: system-ui, sans-serif; font-size: .82rem; }
 
     .submit {
-      width: 100%; margin-top: 8px; padding: 13px; font: inherit; font-weight: 600; color: #fff;
+      width: 100%; margin-top: 0; padding: 13px; font: inherit; font-weight: 600; color: #fff;
       background: var(--accent); border: none; border-radius: 10px; cursor: pointer;
     }
     .submit:hover { background: var(--accent-hover); }
@@ -101,12 +119,20 @@
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <div>
-      <h1>PDF Table &amp; Keyword Extractor</h1>
-      <p class="lead">Upload a PDF to pull out its tables and find every mention of the keywords you care about.</p>
+  <header class="hero">
+    <div class="hero-top">
+      <div>
+        <h1>PDF <em>tables &amp; keywords</em>, extracted.</h1>
+        <p class="lead">Upload a PDF to pull out its tables as spreadsheets and find every sentence that mentions the keywords you care about.</p>
+      </div>
+      <button class="theme" id="theme" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
     </div>
-    <button class="theme" id="theme" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
+    <div class="flow" aria-label="How it works">
+      <span class="pill">📄 Your PDF</span><span class="arrow">→</span>
+      <span class="pill">▦ Tables → CSV</span><span class="arrow">+</span>
+      <span class="pill">🔎 Keyword matches → CSV</span><span class="arrow">→</span>
+      <span class="pill">🗜 out.zip</span>
+    </div>
   </header>
 
   <div id="alerts">
@@ -117,15 +143,17 @@
     {% endwith %}
   </div>
 
-  <form id="form" action="/success" method="post" enctype="multipart/form-data" novalidate>
+  <form id="form" class="grid" action="/success" method="post" enctype="multipart/form-data" novalidate>
     <!-- The server requires this flag for keyword search; keywords are always part of the job. -->
     <input type="hidden" name="keywords" value="on">
 
+    <div class="col">
     <section class="card">
       <h2 class="step"><span class="num">1</span>Choose your PDF</h2>
       <p class="hint">Scanned PDFs work too if OCR is set up on the server.</p>
       <input id="file" type="file" name="file" accept="application/pdf,.pdf">
       <label class="drop" for="file" id="drop">
+        <span class="icon">⬆</span>
         <strong id="drop-title">Click to choose a PDF, or drag it here</strong>
         <span id="drop-sub">PDF files only</span>
       </label>
@@ -139,6 +167,9 @@
       </div>
       <input type="hidden" name="keywords_l" id="keywords_l">
     </section>
+    </div>
+
+    <div class="col side">
 
     <section class="card">
       <h2 class="step"><span class="num">3</span>Choose what to extract</h2>
@@ -163,16 +194,18 @@
     </section>
 
     <section class="card output">
-      <strong style="color:var(--text)">What you'll get</strong>
-      <ul>
-        <li>One download: <code>out.zip</code></li>
-        <li>Inside: a CSV per table, plus <code>keywords.csv</code> with one row per matching sentence</li>
-      </ul>
+      <h3>What you'll download</h3>
+      <div class="tree">
+        📦 out.zip<br>
+        &nbsp;├ 📄 out-page-1-table-1.csv <span class="dim">one per table</span><br>
+        &nbsp;└ 📄 keywords.csv <span class="dim">one row per matching sentence</span>
+      </div>
     </section>
 
     <button class="submit" id="submit" type="submit">Extract tables &amp; keywords</button>
     <div class="status" id="status" role="status" aria-live="polite"></div>
     <noscript><p>JavaScript is off: type your keywords comma-separated into the field above and submit.</p></noscript>
+    </div>
   </form>
 </div>
 
